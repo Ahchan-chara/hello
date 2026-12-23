@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>今日はどんな賢三で行く？？</title>
+  <style>
+    :root {
+      --bg: #f4f5f7;
+      --card: #ffffff;
+      --ink: #18202c;
+      --muted: #64748b;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --border: #e2e8f0;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 20px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 580px;
+      background: var(--card);
+      border-radius: 18px;
+      padding: 28px 22px;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.55rem;
+    }
+
+    .subtitle {
+      margin: 0 0 24px;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .slots {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+
+    @media (min-width: 500px) {
+      .slots {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .slot {
+      background: #f8fafc;
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 12px;
+      transition: border-color 0.25s, background-color 0.25s, transform 0.2s;
+    }
+
+    .slot.is-done {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      transform: translateY(-2px);
+    }
+
+    .slot-label {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .slot-value {
+      min-height: 2.4em;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.3rem;
+      font-weight: 800;
+      word-break: break-word;
+    }
+
+    .actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    button {
+      width: 100%;
+      border: 0;
+      border-radius: 12px;
+      padding: 14px 18px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-spin {
+      background: var(--ink);
+      color: #fff;
+    }
+
+    .btn-copy {
+      display: none;
+      background: #e2e8f0;
+      color: var(--ink);
+      font-size: 0.95rem;
+    }
+
+    .result {
+      display: none;
+      margin-top: 20px;
+      padding: 14px;
+      border-radius: 12px;
+      border: 1px dashed #94a3b8;
+      background: #f8fafc;
+      line-height: 1.6;
+    }
+
+    .result strong {
+      color: var(--accent);
+    }
+
+    .list {
+      margin-top: 24px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      text-align: left;
+      font-size: 0.82rem;
+      color: var(--muted);
+      line-height: 1.7;
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <h1>今日はどんな賢三で行く？？</h1>
+    <p class="subtitle">服のブランドと髪型をルーレットで決定</p>
+
+    <section class="slots" aria-label="ルーレット表示">
+      <div class="slot" id="brandSlot">
+        <div class="slot-label">服・ブランド</div>
+        <div class="slot-value" id="brandValue">？？？</div>
+      </div>
+      <div class="slot" id="hairSlot">
+        <div class="slot-label">髪型</div>
+        <div class="slot-value" id="hairValue">？？？</div>
+      </div>
+    </section>
+
+    <div class="actions">
+      <button class="btn-spin" id="spinBtn" type="button">ルーレットを回す</button>
+      <button class="btn-copy" id="copyBtn" type="button">結果をコピーしてLINEで送る</button>
+    </div>
+
+    <div class="result" id="resultBox" aria-live="polite"></div>
+    <div class="list" id="optionList"></div>
+  </main>
+
+  <script>
+    const BRANDS = [
+      "Ralph Lauren",
+      "MAMMUT",
+      "UNIQLO",
+      "ZARA",
+      "HERNO",
+      "TOMFORD",
+      "BANANA REPUBLIC"
+    ];
+
+    const HAIRSTYLES = [
+      "カッチリヘア",
+      "クルクル",
+      "さらさら",
+      "前髪"
+    ];
+
+    const brandSlot = document.getElementById("brandSlot");
+    const hairSlot = document.getElementById("hairSlot");
+    const brandValue = document.getElementById("brandValue");
+    const hairValue = document.getElementById("hairValue");
+    const spinBtn = document.getElementById("spinBtn");
+    const copyBtn = document.getElementById("copyBtn");
+    const resultBox = document.getElementById("resultBox");
+    const optionList = document.getElementById("optionList");
+
+    let running = false;
+    let shareText = "";
+
+    optionList.innerHTML =
+      "<strong>登録中の選択肢</strong><br>" +
+      "服：" + BRANDS.join(" / ") + "<br>" +
+      "髪：" + HAIRSTYLES.join(" / ");
+
+    function pickRandom(items) {
+      return items[Math.floor(Math.random() * items.length)];
+    }
+
+    spinBtn.addEventListener("click", () => {
+      if (running) return;
+      running = true;
+
+      spinBtn.disabled = true;
+      spinBtn.textContent = "抽選中...";
+      copyBtn.style.display = "none";
+      resultBox.style.display = "none";
+      brandSlot.classList.remove("is-done");
+      hairSlot.classList.remove("is-done");
+
+      const brandTimer = setInterval(() => {
+        brandValue.textContent = pickRandom(BRANDS);
+      }, 65);
+
+      const hairTimer = setInterval(() => {
+        hairValue.textContent = pickRandom(HAIRSTYLES);
+      }, 65);
+
+      setTimeout(() => {
+        clearInterval(brandTimer);
+        const finalBrand = pickRandom(BRANDS);
+        brandValue.textContent = finalBrand;
+        brandSlot.classList.add("is-done");
+
+        setTimeout(() => {
+          clearInterval(hairTimer);
+          const finalHair = pickRandom(HAIRSTYLES);
+          hairValue.textContent = finalHair;
+          hairSlot.classList.add("is-done");
+
+          resultBox.innerHTML =
+            `今日の賢三は<br><strong>「${finalBrand}」×「${finalHair}」</strong> に決定！`;
+          resultBox.style.display = "block";
+
+          shareText = `今日はどんな賢三で行く？？\n「${finalBrand}」×「${finalHair}」に決定！`;
+          copyBtn.textContent = "結果をコピーしてLINEで送る";
+          copyBtn.style.display = "block";
+
+          spinBtn.disabled = false;
+          spinBtn.textContent = "もう一度回す";
+          running = false;
+        }, 900);
+      }, 1400);
+    });
+
+    copyBtn.addEventListener("click", async () => {
+      if (!shareText) return;
+      try {
+        await navigator.clipboard.writeText(shareText);
+        copyBtn.textContent = "コピーしました";
+      } catch {
+        copyBtn.textContent = "コピーに失敗しました";
+      }
+    });
+  </script>
+</body>
+</html>
